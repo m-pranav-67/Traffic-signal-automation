@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Object Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95em;
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .mode-button {
+            flex: 1;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            min-width: 100px;
+        }
+
+        .mode-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .mode-button.inactive {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .mode-button.inactive:hover {
+            background: #f8f9ff;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: #f8f9ff;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background-color: #f0f1ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background-color: #e8eaff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #333;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .upload-subtext {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        #videoInput {
+            display: none;
+        }
+
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+            width: 100%;
+            font-weight: 600;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .button.secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+            margin-top: 10px;
+        }
+
+        .button.secondary:hover {
+            background: #f8f9ff;
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f1ff;
+            border-left: 4px solid #667eea;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        .file-name {
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .file-size {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .status-message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .status-message.show {
+            display: block;
+        }
+
+        .status-message.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-message.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-message.processing {
+            background-color: #cfe2ff;
+            color: #084298;
+            border: 1px solid #b6d4fe;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 0.8s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .progress-bar.show {
+            display: block;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .video-output {
+            margin-top: 30px;
+            display: none;
+            background-color: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .video-output.show {
+            display: block;
+        }
+
+        .video-stream {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-controls {
+            background-color: #f0f1ff;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .video-stats {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .stats-item {
+            display: inline-block;
+            margin-right: 20px;
+        }
+
+        .stats-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .live-indicator {
+            color: #667eea;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .live-dot {
+            width: 12px;
+            height: 12px;
+            background-color: #e74c3c;
+            border-radius: 50%;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .model-info {
+            background-color: #f8f9ff;
+            border: 1px solid #e0e0ff;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 30px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .model-info strong {
+            color: #333;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .upload-area {
+                padding: 30px 20px;
+            }
+
+            .mode-button {
+                min-width: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 YOLO Detection</h1>
+        <p class="subtitle">Real-time Object Detection with YOLO</p>
+
+        <div class="mode-buttons">
+            <button class="mode-button" id="modeUploadBtn">Upload Video</button>
+            <button class="mode-button inactive" id="modeLiveBtn">Live Webcam</button>
+        </div>
+
+        <!-- UPLOAD VIDEO SECTION -->
+        <div class="section active" id="uploadSection">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📹</div>
+                <div class="upload-text">Click to upload or drag and drop</div>
+                <div class="upload-subtext">MP4, AVI, MOV, or MKV (Max 500MB)</div>
+            </div>
+
+            <input type="file" id="videoInput" accept="video/mp4,video/x-msvideo,video/quicktime,video/x-matroska">
+
+            <div class="file-info" id="fileInfo">
+                <div class="file-name" id="fileName"></div>
+                <div class="file-size" id="fileSize"></div>
+            </div>
+
+            <button class="button" id="uploadBtn" disabled>Upload & Process Video</button>
+            <button class="button secondary" id="clearBtn" style="display: none;">Clear & Upload Another</button>
+
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <div class="status-message" id="statusMessage"></div>
+
+            <div class="video-output" id="videoOutput">
+                <img class="video-stream" id="videoStream" src="/video_feed" alt="Live video feed">
+                <div class="video-controls">
+                    <div class="video-stats">
+                        <span class="stats-item">
+                            <span class="stats-label">Total Frames:</span>
+                            <span id="totalFrames">0</span>
+                        </span>
+                        <span class="stats-item">
+                            <span class="stats-label">Processed:</span>
+                            <span id="processedFrames">0</span>
+                        </span>
+                    </div>
+                    <button class="button secondary" id="stopBtn" style="margin: 0; width: auto;">Stop</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LIVE WEBCAM SECTION -->
+        <div class="section" id="webcamSection">
+            <div class="status-message processing" id="webcamStatus" style="display: none;">
+                <span class="spinner"></span>Initializing webcam...
+            </div>
+
+            <div class="video-output show" id="webcamOutput" style="display: none;">
+                <img class="video-stream" id="webcamStream" src="/webcam_feed" alt="Live webcam feed">
+                <div class="video-controls">
+                    <div class="live-indicator">
+                        <span class="live-dot"></span>
+                        <span>LIVE</span>
+                    </div>
+                    <button class="button secondary" id="stopWebcamBtn" style="margin: 0; width: auto;">Stop Webcam</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="model-info">
+            <strong>Model:</strong> YOLO Custom Trained<br>
+            <strong>Confidence Threshold:</strong> 50%<br>
+            <strong>Features:</strong> Real-time Detection, Video Upload, Live Webcam<br>
+            <strong>Max File Size:</strong> 500MB
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const modeUploadBtn = document.getElementById('modeUploadBtn');
+        const modeLiveBtn = document.getElementById('modeLiveBtn');
+        const uploadSection = document.getElementById('uploadSection');
+        const webcamSection = document.getElementById('webcamSection');
+
+        // Upload section elements
+        const uploadArea = document.getElementById('uploadArea');
+        const videoInput = document.getElementById('videoInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const statusMessage = document.getElementById('statusMessage');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const videoOutput = document.getElementById('videoOutput');
+        const videoStream = document.getElementById('videoStream');
+        const totalFramesEl = document.getElementById('totalFrames');
+        const processedFramesEl = document.getElementById('processedFrames');
+
+        // Webcam section elements
+        const webcamOutput = document.getElementById('webcamOutput');
+        const webcamStatus = document.getElementById('webcamStatus');
+        const stopWebcamBtn = document.getElementById('stopWebcamBtn');
+        const webcamStream = document.getElementById('webcamStream');
+
+        let selectedFile = null;
+        let isProcessing = false;
+        let updateInterval = null;
+        let webcamActive = false;
+
+        // ===== MODE SWITCHING =====
+        modeUploadBtn.addEventListener('click', () => {
+            uploadSection.classList.add('active');
+            webcamSection.classList.remove('active');
+            modeUploadBtn.classList.remove('inactive');
+            modeLiveBtn.classList.add('inactive');
+            
+            if (webcamActive) {
+                stopWebcam();
+            }
+        });
+
+        modeLiveBtn.addEventListener('click', () => {
+            uploadSection.classList.remove('active');
+            webcamSection.classList.add('active');
+            modeUploadBtn.classList.add('inactive');
+            modeLiveBtn.classList.remove('inactive');
+            startWebcam();
+        });
+
+        // ===== WEBCAM FUNCTIONS =====
+        function startWebcam() {
+            webcamActive = true;
+            webcamStatus.style.display = 'block';
+            webcamOutput.style.display = 'none';
+            
+            fetch('/start_webcam', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    setTimeout(() => {
+                        webcamStatus.style.display = 'none';
+                        webcamOutput.style.display = 'block';
+                    }, 500);
+                }
+            })
+            .catch(error => {
+                webcamStatus.innerHTML = '❌ Error starting webcam: ' + error.message;
+                webcamStatus.classList.remove('processing');
+                webcamStatus.classList.add('error');
+            });
+        }
+
+        function stopWebcam() {
+            webcamActive = false;
+            fetch('/stop_webcam', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                webcamOutput.style.display = 'none';
+            });
+        }
+
+        stopWebcamBtn.addEventListener('click', stopWebcam);
+
+        // ===== UPLOAD VIDEO FUNCTIONS =====
+        uploadArea.addEventListener('click', () => videoInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        videoInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(files) {
+            if (files.length === 0) return;
+
+            const file = files[0];
+
+            if (!['video/mp4', 'video/x-msvideo', 'video/quicktime', 'video/x-matroska'].includes(file.type)) {
+                showStatus('Invalid file type. Please upload MP4, AVI, MOV, or MKV.', 'error');
+                return;
+            }
+
+            selectedFile = file;
+            fileName.textContent = `File: ${file.name}`;
+            fileSize.textContent = `Size: ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+            fileInfo.classList.add('show');
+            uploadBtn.disabled = false;
+            videoOutput.classList.remove('show');
+            clearBtn.style.display = 'none';
+            uploadArea.style.opacity = '0.6';
+        }
+
+        uploadBtn.addEventListener('click', () => {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('video', selectedFile);
+
+            showStatus('<span class="spinner"></span>Starting video processing...', 'processing');
+            uploadBtn.disabled = true;
+            isProcessing = true;
+            progressBar.classList.add('show');
+            progressFill.style.width = '10%';
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showStatus('<span class="spinner"></span>Processing video...', 'processing');
+                    videoOutput.classList.add('show');
+                    updateInterval = setInterval(updateVideoStats, 500);
+                } else {
+                    showStatus(`Error: ${data.error}`, 'error');
+                    uploadBtn.disabled = false;
+                    isProcessing = false;
+                }
+            })
+            .catch(error => {
+                showStatus(`Error: ${error.message}`, 'error');
+                uploadBtn.disabled = false;
+                isProcessing = false;
+            });
+        });
+
+        function updateVideoStats() {
+            fetch('/video_info')
+            .then(response => response.json())
+            .then(data => {
+                totalFramesEl.textContent = data.total_frames;
+                processedFramesEl.textContent = data.processed_frames;
+                
+                if (data.total_frames > 0) {
+                    const progress = (data.processed_frames / data.total_frames) * 100;
+                    progressFill.style.width = Math.min(progress, 99) + '%';
+                }
+            })
+            .catch(error => console.error('Error fetching video info:', error));
+        }
+
+        stopBtn.addEventListener('click', () => {
+            fetch('/stop_processing', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                isProcessing = false;
+                if (updateInterval) clearInterval(updateInterval);
+                progressFill.style.width = '100%';
+                showStatus('✓ Video processing stopped', 'success');
+                clearBtn.style.display = 'block';
+                uploadBtn.disabled = false;
+            });
+        });
+
+        function handleVideoEnd() {
+            if (updateInterval) clearInterval(updateInterval);
+            isProcessing = false;
+            progressFill.style.width = '100%';
+            showStatus('✓ Video processing completed!', 'success');
+            clearBtn.style.display = 'block';
+            uploadBtn.disabled = false;
+        }
+
+        videoStream.addEventListener('load', () => {
+            if (!isProcessing) {
+                handleVideoEnd();
+            }
+        });
+
+        setInterval(() => {
+            if (isProcessing) {
+                fetch('/video_info')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.total_frames > 0 && data.processed_frames >= data.total_frames) {
+                        handleVideoEnd();
+                    }
+                });
+            }
+        }, 1000);
+
+        clearBtn.addEventListener('click', () => {
+            selectedFile = null;
+            videoInput.value = '';
+            fileInfo.classList.remove('show');
+            uploadBtn.disabled = true;
+            clearBtn.style.display = 'none';
+            videoOutput.classList.remove('show');
+            statusMessage.classList.remove('show');
+            progressBar.classList.remove('show');
+            uploadArea.style.opacity = '1';
+            if (updateInterval) clearInterval(updateInterval);
+        });
+
+        function showStatus(message, type) {
+            statusMessage.innerHTML = message;
+            statusMessage.className = `status-message show ${type}`;
+        }
+    </script>
+</body>
+</html>
